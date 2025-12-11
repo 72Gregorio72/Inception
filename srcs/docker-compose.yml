@@ -1,0 +1,84 @@
+secrets:
+  secrets-key:
+    file: ../secrets/ssl/nginx.key
+  secrets-crt:
+    file: ../secrets/ssl/nginx.crt
+
+services:
+  mariadb:
+    env_file:
+      - .env
+    build: requirements/mariadb
+    container_name: mariadb_container
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    networks:
+      - inception
+        
+  nginx:
+    secrets:
+      - secrets-key
+      - secrets-crt
+    build: requirements/nginx
+    container_name: nginx_container
+    ports:
+      - "443:443"
+    volumes:
+      - wordpress_data:/var/www/html
+    depends_on:
+      - wordpress
+    restart: always
+    networks:
+      - inception
+
+  wordpress:
+    env_file:
+      - .env
+    build: requirements/wordpress
+    container_name: wordpress_container
+    volumes:
+      - wordpress_data:/var/www/html
+    depends_on:
+      - mariadb
+    restart: always
+    environment:
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_HOST: mariadb
+      
+      DOMAIN_NAME: ${DOMAIN_NAME}
+      
+      ADMIN_USER: ${ADMIN_USER}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      
+      USER1_NAME: ${USER1_NAME}
+      USER1_EMAIL: ${USER1_EMAIL}
+      USER1_PASS: ${USER1_PASS}
+    networks:
+    - inception
+
+networks:
+  inception:
+    driver: bridge
+
+volumes:
+  wordpress_data:
+    driver: local
+    driver_opts:
+      type: 'none'
+      o: 'bind'
+      device: '/home/gpicchio/data/wordpress'
+  mariadb_data:
+    driver: local
+    driver_opts:
+      type: 'none'
+      o: 'bind'
+      device: '/home/gpicchio/data/mariadb'
